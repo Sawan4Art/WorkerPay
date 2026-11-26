@@ -1,0 +1,9 @@
+# ملف بيانات التحديث الهوائي (OTA) — يقرأه التطبيق من:
+# https://raw.githubusercontent.com/Sawan4Art/WorkerPay/main/ota/version.json
+# عند إصدار نسخة جديدة: حدّث الحقول دي وارفع APK النسخة الجديدة على نفس المسار.
+{
+  "versionCode": 2,
+  "versionName": "1.1",
+  "apkUrl": "https://github.com/Sawan4Art/WorkerPay/releases/download/v1.1/hesabat-elsanaeya-v1.1.apk",
+  "notes": "الجديد في 1.1:\n• نظام التحديثات الهوائية: فحص وتحميل وتنصيب التحديث من جوه التطبيق\n• زر التحديثات في الشاشة الرئيسية"
+}
