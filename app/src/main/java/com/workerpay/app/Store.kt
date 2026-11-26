@@ -6,13 +6,14 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * تخزين محلي بسيط على شكل ملفين JSON (عمال + حركات) في internal storage.
+ * تخزين محلي بسيط على شكل ملفات JSON (عمال + حركات + تصفيات) في internal storage.
  * بديل خفيف عن Room يكفي تمامًا لعدد معقول من الصنايعية.
  */
 object Store {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
     private val workersFile = "workers.json"
     private val entriesFile = "entries.json"
+    private val settlementsFile = "settlements.json"
 
     private fun file(ctx: Context, name: String): File = File(ctx.filesDir, name)
 
@@ -32,5 +33,14 @@ object Store {
 
     fun saveEntries(ctx: Context, entries: List<Entry>) {
         file(ctx, entriesFile).writeText(json.encodeToString(ListSerializer(Entry.serializer()), entries))
+    }
+
+    fun loadSettlements(ctx: Context): List<Settlement> =
+        runCatching {
+            json.decodeFromString(ListSerializer(Settlement.serializer()), file(ctx, settlementsFile).readText())
+        }.getOrDefault(emptyList())
+
+    fun saveSettlements(ctx: Context, settlements: List<Settlement>) {
+        file(ctx, settlementsFile).writeText(json.encodeToString(ListSerializer(Settlement.serializer()), settlements))
     }
 }

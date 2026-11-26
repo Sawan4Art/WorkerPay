@@ -25,8 +25,3 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-@Composable
-fun WorkerPayTheme(content: @Composable () -> Unit) {
-    content()
-}

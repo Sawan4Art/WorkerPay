@@ -7,15 +7,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicLong
 
-/** كل ما بتظهره الشاشات: العمال + الحركات + حالة مؤقتة (تحميل/رسالة) */
+/** كل ما بتظهره الشاشات: العمال + الحركات + التصفيات + حالة مؤقتة (تحميل/رسالة) */
 data class UiState(
     val workers: List<Worker> = emptyList(),
     val entries: List<Entry> = emptyList(),
+    val settlements: List<Settlement> = emptyList(),
     val message: String = ""    // رسالة توست/سناك بار قصيرة
 )
 
 /**
- * الـ ViewModel المركزي: كل العمليات (إضافة عامل، حضور، سحب، تعديل، حذف)
+ * الـ ViewModel المركزي: كل العمليات (إضافة عامل، حضور، سحب، تعديل، حذف، تصفية)
  * بتمر من هنا عشان تضمن إعادة الحساب والتخزين.
  */
 class AppViewModel(private val ctx: Context) : ViewModel() {
@@ -32,7 +33,8 @@ class AppViewModel(private val ctx: Context) : ViewModel() {
     fun reload() {
         _state.value = _state.value.copy(
             workers = Store.loadWorkers(ctx).filterNot { it.archived },
-            entries = Store.loadEntries(ctx)
+            entries = Store.loadEntries(ctx),
+            settlements = Store.loadSettlements(ctx)
         )
     }
 
@@ -46,7 +48,14 @@ class AppViewModel(private val ctx: Context) : ViewModel() {
     }
 
     /** إضافة أو تعديل عامل. بيرجع null لو الرقم مكرر لنفس الرقم المعروض. */
-    fun saveWorker(editing: Worker?, name: String, phone: String, rate: Double, note: String): String? {
+    fun saveWorker(
+        editing: Worker?,
+        name: String,
+        phone: String,
+        rate: Double,
+        note: String,
+        pin: String = editing?.pin ?: ""
+    ): String? {
         val norm = Phone.normalize(phone)
         if (!Phone.isValid(norm)) return Phone.invalidMessage(phone)
         if (name.isBlank()) return "اكتب الاسم"
@@ -58,10 +67,25 @@ class AppViewModel(private val ctx: Context) : ViewModel() {
 
         val list = _state.value.workers.toMutableList()
         if (editing == null) {
-            list.add(Worker(id = ids.incrementAndGet(), name = name.trim(), phone = norm, dailyRate = rate, note = note.trim()))
+            list.add(
+                Worker(
+                    id = ids.incrementAndGet(),
+                    name = name.trim(),
+                    phone = norm,
+                    dailyRate = rate,
+                    note = note.trim(),
+                    pin = pin.trim()
+                )
+            )
         } else {
             val i = list.indexOfFirst { it.id == editing.id }
-            if (i >= 0) list[i] = editing.copy(name = name.trim(), phone = norm, dailyRate = rate, note = note.trim())
+            if (i >= 0) list[i] = editing.copy(
+                name = name.trim(),
+                phone = norm,
+                dailyRate = rate,
+                note = note.trim(),
+                pin = pin.trim()
+            )
         }
         Store.saveWorkers(ctx, list)
         reload()
@@ -100,10 +124,11 @@ class AppViewModel(private val ctx: Context) : ViewModel() {
         reload()
     }
 
-    /** حذف/أرشفة عامل مع كل حركاته */
+    /** حذف/أرشفة عامل مع كل حركاته وتصفياته */
     fun deleteWorker(workerId: Long) {
         Store.saveWorkers(ctx, _state.value.workers.filterNot { it.id == workerId })
         Store.saveEntries(ctx, _state.value.entries.filterNot { it.workerId == workerId })
+        Store.saveSettlements(ctx, _state.value.settlements.filterNot { it.workerId == workerId })
         reload()
     }
 
@@ -119,5 +144,48 @@ class AppViewModel(private val ctx: Context) : ViewModel() {
         var added = 0
         for (id in workerIds) if (addAttendance(id, date)) added++
         return added
+    }
+
+    // ————————————— التصفية الأسبوعية —————————————
+
+    /**
+     * تصفية الأسبوع بالرمز السري:
+     * - لازم يكون فيه PIN مسجل للصنايعي
+     * - لازم الرمز يطابق
+     * - بتتسجل تصفية بالمبلغ الحالي وتخلص الأسبوع
+     */
+    fun settleWorker(workerId: Long, pinAttempt: String): String? {
+        val worker = _state.value.workers.firstOrNull { it.id == workerId }
+            ?: return "الصنايعي مش موجود"
+
+        if (worker.pin.isBlank()) return "لازم تسجّل رمز سري للصنايعي الأول من صفحة تعديل بياناته"
+
+        if (worker.pin != pinAttempt.trim()) return "الرمز السري غلط — اكتب الرمز الصح"
+
+        val amount = Accounting.netDue(worker, _state.value.entries)
+        val wk = Accounting.currentWeekKey()
+        val existing = _state.value.settlements.any { it.workerId == workerId && it.weekKey == wk }
+        if (existing) return "الأسبوع ده اتصفّى خلاص"
+
+        val list = _state.value.settlements.toMutableList()
+        list.add(
+            Settlement(
+                id = ids.incrementAndGet(),
+                workerId = workerId,
+                weekKey = wk,
+                date = Accounting.today(),
+                amount = amount,
+                confirmedPin = true
+            )
+        )
+        Store.saveSettlements(ctx, list)
+        reload()
+        return null
+    }
+
+    /** هل الأسبوع الحالي مصفّى؟ (للبانر التلقائي) */
+    fun isWeekSettled(workerId: Long): Boolean {
+        val wk = Accounting.currentWeekKey()
+        return _state.value.settlements.any { it.workerId == workerId && it.weekKey == wk }
     }
 }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1",
-  "apkUrl": "https://github.com/Sawan4Art/WorkerPay/releases/download/v1.1/hesabat-elsanaeya-v1.1.apk",
-  "notes": "الجديد في 1.1:\n• نظام التحديثات الهوائية: فحص وتحميل وتنصيب التحديث من جوه التطبيق\n• زر التحديثات في الشاشة الرئيسية"
+  "versionCode": 3,
+  "versionName": "1.2",
+  "apkUrl": "https://github.com/Sawan4Art/WorkerPay/releases/download/v1.2/hesabat-elsanaeya-v1.2.apk",
+  "notes": "الجديد في 1.2:\n• تصفية الحسابات كل يوم خميس بالرمز السري للصنايعي\n• كشف الحساب: كل يوم بتاريخه واسم يومه + تفاصيل مسحوبات كل يوم\n• زر إرسال الكشف بيبعت أوتوماتيك على واتساب\n• تصميم جديد بالكامل — طابع أندرويد حديث"
 }
