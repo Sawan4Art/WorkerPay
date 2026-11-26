@@ -45,7 +45,12 @@ object Updater {
             conn.setRequestProperty("Cache-Control", "no-cache")
             try {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val obj = JSONObject(body)
+                // إزالة أسطر التعليقات (# أو //) — JSON الصارم لا يقبلها
+                val clean = body.lineSequence()
+                    .map { it.trim() }
+                    .filterNot { it.startsWith("#") || it.startsWith("//") }
+                    .joinToString("\n")
+                val obj = JSONObject(clean)
                 val remoteCode = obj.optLong("versionCode", 0L)
                 if (remoteCode > localVersionCode(ctx)) {
                     UpdateInfo(
